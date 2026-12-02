@@ -206,6 +206,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a43dc;font-family:va
 .scoreb.w{margin-top:8px}
 .screen:not(.on) *{pointer-events:none!important}
 
+/* ===== pub (bannière Adsterra) ===== */
+#app{display:flex;flex-direction:column}
+#holder{flex:1;min-height:0;height:auto}
+#adbar{flex:none;height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(8,14,90,.55);border-top:2px solid rgba(130,180,255,.4);position:relative;z-index:5}
+body.ads #adbar{height:62px}
+#adbar iframe{border:0;width:320px;height:50px;max-width:100%;border-radius:6px;background:rgba(255,255,255,.06)}
+#adbar::after{content:'Publicité';position:absolute;left:6px;top:1px;font-size:9px;font-weight:600;color:#9fb4ff;letter-spacing:.4px}
+
+.adp{width:330px}
+.adhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.adlab{font-size:14px;font-weight:700;color:#cfe0ff;letter-spacing:.5px;text-transform:uppercase}
+.adcd{--p:0;width:50px;height:50px;border-radius:50%;background:conic-gradient(#ffd84a calc(var(--p)*360deg),rgba(8,14,90,.6) 0);display:flex;align-items:center;justify-content:center;position:relative}
+.adcd::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#2a3fd0}
+.adcd b{position:relative;font-size:24px;font-weight:700}
+#adbox{width:100%;min-height:200px;border-radius:14px;background:rgba(6,12,90,.5);border:2px solid rgba(150,190,255,.35);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+.adsp{width:38px;height:38px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+.adfake{display:flex;align-items:center;justify-content:center;color:#cfe0ff;font-size:14px;background:rgba(255,255,255,.1);border-radius:8px;width:320px;height:50px}
+.btn:disabled{filter:grayscale(.75) brightness(.8);cursor:default;transform:none}
+
 </style>
 </head>
 <body>
@@ -249,10 +268,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a43dc;font-family:va
   </div>
 </div></div>
 
+<div class="screen over dim" id="adpop"><div class="panel adp">
+  <div class="adhd"><div class="adlab">Publicité</div><div class="adcd" id="adring"><b id="adn">…</b></div></div>
+  <div id="adbox"></div>
+  <p>Merci de soutenir Empile&nbsp;! Ça ne dure que quelques secondes.</p>
+  <div class="row"><button class="btn g lg" id="adclose" data-act="adclose" disabled>Chargement…</button></div>
+</div></div>
+
 <div class="screen over dim" id="modal"><div class="panel" id="modalbox"></div></div>
 <div id="toast"></div>
 <canvas id="fx"></canvas>
-</div></div></div>
+</div></div>
+<div id="adbar"></div></div>
 
 <svg width="0" height="0" style="position:absolute"><defs>
  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="#fff" d="M19.400 13a7.500 7.500 0 0 0 0-2l2-1.600a.5.500 0 0 0 .1-.6l-2-3.400a.5.500 0 0 0-.6-.2l-2.400 1a7.300 7.300 0 0 0-1.700-1l-.4-2.500a.5.500 0 0 0-.5-.4h-4a.5.500 0 0 0-.5.400L8.900 5.200a7.300 7.300 0 0 0-1.700 1l-2.400-1a.5.500 0 0 0-.6.200l-2 3.400a.5.500 0 0 0 .1.600l2 1.600a7.500 7.500 0 0 0 0 2l-2 1.600a.5.500 0 0 0-.1.600l2 3.400c.1.200.4.300.6.200l2.400-1c.5.400 1.100.7 1.700 1l.4 2.500c0 .2.200.4.500.4h4c.3 0 .5-.2.500-.4l.4-2.500c.6-.3 1.200-.6 1.700-1l2.400 1c.2.100.5 0 .6-.2l2-3.400a.5.500 0 0 0-.1-.6zM12 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></symbol>
@@ -1057,7 +1084,8 @@ function finishRun(win){
   }
   track('games',1);track('coins',G.coinsRun);track('perf',G.perfN);track('points',G.score);
   save();
-  endScreen(win,{score:G.score,rec,stars:st});
+  const done=()=>endScreen(win,{score:G.score,rec,stars:st});
+  if(win)done();else afterLoss(done);
 }
 
 /* ---------- UI : routeur, écrans, logique ---------- */
@@ -1215,6 +1243,7 @@ const A={
   next:()=>startRun(G.level+1,G.d),
   tolevels:()=>{G.run=false;TAB.levels=G.d;NAV=['menu'];go('levels')},
   tomenu:()=>{G.run=false;go('menu')},
+  adclose:()=>{if(!AD.ready)return;AD.last=Date.now();AD.ready=false;skipAd()},
   share
 };
 function applyQuality(){SCN.low=S.quality===0||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
@@ -1238,7 +1267,52 @@ function frame(t){
   drawBg(t,rdt);updateGame(dt);drawGame();drawParts(dt);
   requestAnimationFrame(frame);
 }
-function boot(){applyQuality();layout();buildArt();document.body.dataset.theme=S.theme;refreshBest();go('menu');requestAnimationFrame(frame)}
+/* ---------- PUB Adsterra ----------
+   - bannière 320x50 fixe en bas (hors zone de jeu)
+   - pause pub (bannière native) après chaque 2e défaite, 10 s avant de pouvoir continuer */
+const ADS={
+  banner:{key:'c24ee367b61efd58fcf3f5dc4b711d1c',src:'https://bicea.org/22/c24ee367b61efd58fcf3f5dc4b711d1c',w:320,h:50},
+  native:{key:'cf04495ff3a3c51978ecd628ccc86f4e',src:'https://bicea.org/21/cf04495ff3a3c51978ecd628ccc86f4e'},
+  test:/[?&]adtest\b/.test(location.search),
+  every:2,gap:60000,secs:10
+};
+const AD={losses:0,last:0,ready:false,cb:null,timer:0};
+const adLive=()=>ADS.test||location.protocol!=='file:';
+function mkFrame(html,w,h){const f=document.createElement('iframe');f.scrolling='no';f.title='Publicité';f.style.cssText=`border:0;width:${w}px;height:${h}px;max-width:100%`;f.srcdoc=`<!DOCTYPE html><html><body style="margin:0;background:transparent">${html}</body></html>`;return f}
+function initAds(){
+  if(!adLive())return;const bar=$('#adbar');
+  if(ADS.test)bar.innerHTML='<div class="adfake">Bannière 320×50 (test)</div>';
+  else bar.appendChild(mkFrame(`<script>atOptions={'key':'${ADS.banner.key}','format':'iframe','height':${ADS.banner.h},'width':${ADS.banner.w},'params':{}};<\/script><script data-cfasync="false" src="${ADS.banner.src}"><\/script>`,ADS.banner.w,ADS.banner.h));
+  document.body.classList.add('ads');layout();
+}
+function afterLoss(cb){
+  AD.losses++;
+  if(adLive()&&AD.losses%ADS.every===0&&Date.now()-AD.last>ADS.gap)showAd(cb);else cb();
+}
+function showAd(cb){
+  AD.cb=cb;AD.ready=false;const box=$('#adbox'),btn=$('#adclose');
+  box.innerHTML='<div class="adsp"></div>';btn.disabled=true;btn.textContent='Chargement…';$('#adn').textContent='…';$('#adring').style.setProperty('--p',0);
+  overlay('adpop');
+  let f=null;
+  if(ADS.test){setTimeout(()=>{box.innerHTML='<div class="adfake" style="width:290px;height:180px">Pub native (test)</div>'},400)}
+  else{f=mkFrame(`<script async fetchpriority="high" data-cfasync="false" src="${ADS.native.src}"><\/script><div id="container-${ADS.native.key}"></div>`,290,260);f.style.opacity=0;box.appendChild(f)}
+  const t0=Date.now();
+  const poll=setInterval(()=>{
+    let ok=false;
+    if(ADS.test)ok=Date.now()-t0>500;
+    else{try{const c=f.contentDocument.getElementById('container-'+ADS.native.key);ok=!!(c&&c.children.length)}catch(e){}}
+    if(ok){clearInterval(poll);box.querySelector('.adsp')?.remove();if(f)f.style.opacity=1;startCount()}
+    else if(Date.now()-t0>4000){clearInterval(poll);skipAd()}
+  },250);
+  AD.poll=poll;
+}
+function skipAd(){overlay('adpop',false);$('#adbox').innerHTML='';const c=AD.cb;AD.cb=null;if(c)c()}
+function startCount(){
+  let n=ADS.secs;const upd=()=>{$('#adn').textContent=n;$('#adring').style.setProperty('--p',(ADS.secs-n)/ADS.secs);$('#adclose').textContent=n>0?`Continuer dans ${n} s`:'Continuer'};
+  upd();clearInterval(AD.timer);
+  AD.timer=setInterval(()=>{n--;upd();if(n<=0){clearInterval(AD.timer);AD.ready=true;$('#adclose').disabled=false;$('#adn').innerHTML='✓'}},1000);
+}
+function boot(){applyQuality();layout();buildArt();document.body.dataset.theme=S.theme;refreshBest();go('menu');requestAnimationFrame(frame);setTimeout(initAds,1200)}
 window.__empile={audio(){return AC&&{state:AC.state,music:!!mTimer}},SCN,clearFx(){parts.length=0},S,G,go,startRun,endScreen,finishRun,confetti,drop,sparks,get W(){return W},get H(){return H},get cur(){return CUR},A,R,TAB};
 boot();
 
